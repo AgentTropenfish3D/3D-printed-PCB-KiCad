@@ -29,8 +29,6 @@ A KiCad plugin that generates 3D-printable `.STEP` files for your PCBs—no manu
 | **Infill** | `100%` |
 
 
-
-
 Some inspiration:
 
   https://www.youtube.com/shorts/O7aimMbIAvA
