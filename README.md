@@ -1,24 +1,33 @@
 # 3D-printed-PCB-KiCad
-A KiCad plugin that generates 3D-printable .STEP files for your PCBs—no manual exporting or trace extrusion required. Just print it and apply copper tape.
 
+A KiCad plugin that generates 3D-printable `.STEP` files for your PCBs—no manual exporting or trace extrusion required. Just print it and apply copper tape.
 
-If you want to use this Plugin look at the right and click on the release tab and download the "pcb3d_kicad_install.zip".
-Now open up your KiCad and click on "Plugin and Content Mangager" and then "Install from File..." and sellect the downloadet "pcb3d_kicad_install.zip".
-When you open up your PCB Editor in the top right should be a new button. If you click on it, it will open a new windows here you can export your PCB .step files.
+## Installation & Usage
 
-Settings I recomment:
-  Design:
-    -all parts should be on: B.Cu
-    -all traces and pads on: F.Cu
-    -THT holes: 2mm Pad diameter
-    -THT holes: 1.2mm Hole diameter
-    -Traces: 1.5mm
+1. Look at the sidebar on the right, click on **Releases**, and download `pcb3d_kicad_install.zip`.
+2. Open KiCad, go to **Plugin and Content Manager**, click **Install from File...**, and select the downloaded `pcb3d_kicad_install.zip`.
+3. Open your PCB Editor—you should now see a new button in the top-right toolbar.
+4. Click the button to open the export window and generate your `.STEP` files.
 
-  Slicer settings:
-    -Nozzle: 0.2mm
-    -Layer hight: 0.1mm
-    -Wall generator: Arachne
-    -Infill: 100%
+## Recommended Settings
+
+### KiCad Design
+| Parameter | Setting |
+| :--- | :--- |
+| **Parts placement** | All parts on `B.Cu` |
+| **Traces and pads** | All on `F.Cu` |
+| **THT pad diameter** | `2 mm` |
+| **THT hole diameter** | `1.2 mm` |
+| **Trace width** | `1.5 mm` |
+
+### Slicer Settings
+| Parameter | Setting |
+| :--- | :--- |
+| **Nozzle** | `0.2 mm` |
+| **Layer height** | `0.1 mm` |
+| **Wall generator** | `Arachne` |
+| **Infill** | `100%` |
+
 
 
 
