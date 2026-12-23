@@ -21,6 +21,9 @@ Settings I recomment:
     -Infill: 100%
 
 
+
 Some inspiration:
-https://www.youtube.com/shorts/O7aimMbIAvA
-https://www.youtube.com/watch?v=UgCfs-9DiN8&t=370s
+
+  https://www.youtube.com/shorts/O7aimMbIAvA
+  
+  https://www.youtube.com/watch?v=UgCfs-9DiN8&t=370s
