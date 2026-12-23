@@ -9,6 +9,17 @@ A KiCad plugin that generates 3D-printable `.STEP` files for your PCBs—no manu
 3. Open your PCB Editor—you should now see a new button in the top-right toolbar.
 4. Click the button to open the export window and generate your `.STEP` files.
 
+## Troubleshooting
+If the icon does not show up in the PCB Editor try closing your KiCad completely and run this command in Powershell.
+
+```powershell
+$env:KICAD_ALLOC_CONSOLE="1"
+$env:KICAD_ENABLE_WXTRACE="1"
+$env:WXTRACE="KICAD_API"
+& "$env:LOCALAPPDATA\Programs\KiCad\10.0\bin\kicad.exe"
+```
+
+
 ## Recommended Settings
 
 ### KiCad Design
