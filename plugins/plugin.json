@@ -1,0 +1,19 @@
+{
+  "$schema": "https://go.kicad.org/api/schemas/v1",
+  "identifier": "local.pcb3d.step",
+  "name": "3D-PCB STEP Export",
+  "description": "Exports board, traces, pads and holes as STEP",
+  "runtime": { "type": "python" },
+  "actions": [
+    {
+      "identifier": "export",
+      "name": "Export 3D PCB",
+      "description": "Create a STEP file for a 3D-printed PCB",
+      "show-button": true,
+      "scopes": ["pcb"],
+      "entrypoint": "export.py",
+      "icons-light": ["icon.png"],
+      "icons-dark": ["icon.png"]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://go.kicad.org/pcm/schemas/v1",
+  "name": "3D-PCB STEP Export",
+  "description": "STEP export for 3D-printed PCBs",
+  "description_full": "Exports base board, traces, pads and holes as STEP.",
+  "identifier": "local.pcb3d.step",
+  "type": "plugin",
+  "author": {
+    "name": "local",
+    "contact": {}
+  },
+  "license": "MIT",
+  "resources": {},
+  "versions": [
+    {
+      "version": "1.1.0",
+      "status": "testing",
+      "kicad_version": "10.0",
+      "runtime": "ipc"
+    }
+  ]
+}
