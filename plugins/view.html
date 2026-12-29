@@ -1,0 +1,225 @@
+<!doctype html><html lang="en" translate="no"><meta charset="utf-8"><meta name="google" content="notranslate"><title>3D-PCB</title><link rel="icon" type="image/png" href="/favicon.png">
+<style>body{margin:0;height:100vh;overflow:hidden;background:linear-gradient(#ccccE6,#666680);color:#eee;font:14px sans-serif}
+#side{position:fixed;top:10px;left:10px;bottom:10px;width:324px;display:flex;flex-direction:column;gap:10px;pointer-events:none;z-index:2}
+#ui,#actions{background:#2a2d35;padding:12px;border-radius:8px;pointer-events:auto}
+#ui{overflow:auto;min-height:0}
+#ui::-webkit-scrollbar{width:10px;height:10px}
+#ui::-webkit-scrollbar-track{background:transparent;margin:8px 0}
+#ui::-webkit-scrollbar-thumb{background:#4a4e59;border-radius:5px;border:2px solid #2a2d35}
+#ui::-webkit-scrollbar-thumb:hover{background:#3a7bd5}
+@supports not selector(::-webkit-scrollbar){#ui{scrollbar-width:thin;scrollbar-color:#4a4e59 transparent}}
+#actions{margin-top:auto;display:grid;gap:8px;flex:none}
+summary{cursor:pointer;padding:4px 0;user-select:none}
+#ui>details>summary{font-weight:bold}
+details>div{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-left:5px;padding:4px 0 6px 10px;border-left:1px solid #4a4e59}
+#ui:not(:has(>details[open])){align-self:flex-start}
+.bang{display:inline-block;margin-left:8px;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:#f5c518;color:#222;font-weight:bold}
+details[open]>summary .bang{display:none}
+
+.row{display:flex;gap:6px;align-items:center}
+.row span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row:hover{background:#3a3e49}
+#msg{overflow-wrap:anywhere}
+input[type=number]{width:60px}
+#menu{position:fixed;z-index:3;background:#2a2d35;padding:6px;border-radius:6px}
+#changed{background:#3a7bd5;padding:8px;border-radius:4px}
+[hidden]{display:none!important}
+</style>
+<div id="side"><div id="ui">
+<details id="root" open><summary>3D-PCB<span class="bang" title="Silkscreen is on top of traces" hidden>!</span></summary><div>
+<details open><summary>Board</summary><div>
+<label><input id="showboard" type="checkbox" checked> Show board</label>
+<label>Board thickness (mm) <input id="plate" type="number" value="1.6" step="0.2" min="0.4"></label>
+<label>Trace height (mm) <input id="height" type="number" value="1" step="0.1" min="0.2"></label>
+<label><input id="swap" type="checkbox"> Copper on other side</label>
+<label>Board <input id="cboard" type="color" value="#3f9e63"></label>
+<label>Copper <input id="ccopper" type="color" value="#c87533"></label>
+</div></details>
+<details open><summary>Silkscreen<span class="bang" title="Silkscreen is on top of traces" hidden>!</span></summary><div>
+<label><input id="showsilk" type="checkbox" checked> Show silkscreen</label>
+<label><input id="silk" type="checkbox"> Export silkscreen</label>
+<label>Silkscreen <input id="csilk" type="color" value="#f0f0f0"></label>
+<label><input id="ghost" type="checkbox"> Show hidden ones in red</label>
+<div id="warn" hidden style="background:#f5c518;color:#222;padding:6px;border-radius:4px">⚠ Silkscreen is on top of traces</div>
+<details id="silkon"><summary>Visible (<span id="silkon-n">0</span>)</summary><div>
+<button id="silkon-all">Hide all</button><div id="silkon-list"></div></div></details>
+<details id="silkoff"><summary>Hidden (<span id="silkoff-n">0</span>)</summary><div>
+<button id="silkoff-all">Show all</button><div id="silkoff-list"></div></div></details>
+</div></details>
+<details open><summary>Components</summary><div>
+<label><input id="show" type="checkbox" checked> Show components</label>
+<label><input id="components" type="checkbox" autocomplete="off"> Export with components (STEP)</label>
+<details id="parton"><summary>Visible (<span id="parton-n">0</span>)</summary><div>
+<button id="parton-all">Hide all</button><div id="parton-list"></div></div></details>
+<details id="partoff"><summary>Hidden (<span id="partoff-n">0</span>)</summary><div>
+<button id="partoff-all">Show all</button><div id="partoff-list"></div></div></details>
+</div></details>
+</div></details>
+</div>
+<div id="actions">
+<div id="changed" hidden>PCB was changed, press Refresh</div>
+<div class="row"><button id="send" style="flex:1">Open in slicer</button><select id="slicer"><option value="">Default app</option></select></div>
+<button id="save">Save STEP</button>
+<button id="open" hidden>📁 Open folder</button>
+<button id="reload">Refresh</button>
+<button id="reset">Reset settings</button>
+<div id="msg">Loading …</div></div></div>
+<div id="menu" hidden><button id="toggle"></button></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {TrackballControls} from 'three/addons/controls/TrackballControls.js';
+import {STLLoader} from 'three/addons/loaders/STLLoader.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=id=>document.getElementById(id);
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,1,5000);
+const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(1,1,2);cam.add(light);
+scene.add(cam,new THREE.AmbientLight(0xffffff,1));
+const ctl=new TrackballControls(cam,r.domElement);ctl.rotateSpeed=3;
+ctl.mouseButtons.MIDDLE=-1;
+addEventListener('pointerdown',e=>ctl.mouseButtons.RIGHT=e.button===1?1:2,true);
+r.domElement.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+const board=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({vertexColors:true}));scene.add(board);
+const parts=new THREE.Group();scene.add(parts);let first=true;
+const post=u=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plate:+$('plate').value,height:+$('height').value,swap:$('swap').checked,components:$('components').checked,silk:$('silk').checked,cboard:$('cboard').value,csilk:$('csilk').value,slicer:$('slicer').value})}).then(x=>{if(!x.ok)throw Error('Error, see log file');return x});
+function paint(){
+ const geo=board.geometry,p=geo.attributes.position;if(!p)return;
+ const plate=+$('plate').value,a=new THREE.Color($('cboard').value),b=new THREE.Color($('ccopper').value),c=new Float32Array(p.count*3);
+ for(let i=0;i<p.count;i+=3){const z=[p.getZ(i),p.getZ(i+1),p.getZ(i+2)],h=+$('height').value,
+   col=z.every(v=>v>plate+h-.01)||z.every(v=>v<.01-h)?b:a;
+  for(let k=0;k<3;k++)col.toArray(c,(i+k)*3)}
+ geo.setAttribute('color',new THREE.BufferAttribute(c,3))}
+$('cboard').oninput=$('ccopper').oninput=paint;
+const ink=new THREE.Group();scene.add(ink);let overlap=false,picked=null;
+const ids=['plate','height','swap','show','components','cboard','csilk','ccopper','showsilk','silk','slicer','showboard'],touched={};
+const hiddenParts=new Set();let refs=[];
+const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true});
+function fill(id,entries,button,act,mark){
+ $(id+'-n').textContent=entries.length;$(id+'-all').hidden=!entries.length;
+ $(id+'-all').onclick=()=>act(entries.map(e=>e.key));
+ $(id+'-list').replaceChildren(...entries.sort(byName).map(e=>{
+  const row=document.createElement('div'),name=document.createElement('span'),b=document.createElement('button');
+  row.className='row';name.textContent=name.title=e.name;b.textContent=button;b.onclick=()=>act([e.key]);
+  row.onmouseenter=()=>mark(e.key,true);row.onmouseleave=()=>mark(e.key,false);
+  row.append(name,b);
+  if(e.warn){const mark=document.createElement('span');mark.className='bang';mark.textContent='!';mark.title='Silkscreen is on top of traces';b.before(mark)}
+  return row}))}
+const glow=(o,on)=>o.traverse(m=>m.isMesh&&m.material.emissive.set(on?'#2060ff':0));
+const markInk=(key,on)=>{for(const m of ink.children)if(m.userData.key===key){glow(m,on);if(m.userData.hidden)m.visible=on||$('ghost').checked}};
+const markPart=(key,on)=>{for(const p of parts.children)if(p.userData.key===key)glow(p,on)};
+async function setInk(keys,hidden){try{await send('/hide',{keys,hidden});closeMenu();
+ for(const m of ink.children)if(keys.includes(m.userData.key)){m.userData.hidden=hidden;glow(m,false)}showInk()}catch(e){fail(e)}}
+async function setParts(keys,hidden){try{await send('/hide',{keys,hidden,parts:true});closeMenu();
+ for(const k of keys){hidden?hiddenParts.add(k):hiddenParts.delete(k);markPart(k,false)}showParts()}catch(e){fail(e)}}
+function showParts(){
+ parts.visible=$('show').checked;
+ for(const p of parts.children)p.visible=!hiddenParts.has(p.userData.key);
+ const all=parts.children.map(p=>({key:p.userData.key,name:p.userData.key}));
+ fill('parton',all.filter(e=>!hiddenParts.has(e.key)),'Hide',k=>setParts(k,true),markPart);
+ fill('partoff',all.filter(e=>hiddenParts.has(e.key)),'Show',k=>setParts(k,false),markPart)}
+function lists(){
+ const seen={},all=ink.children.map(m=>{const n=m.userData.name,i=seen[n]=(seen[n]||0)+1;
+  return {key:m.userData.key,name:i>1?n+' #'+i:n,hidden:m.userData.hidden,warn:m.userData.overlap}});
+ fill('silkon',all.filter(e=>!e.hidden),'Hide',k=>setInk(k,true),markInk);
+ fill('silkoff',all.filter(e=>e.hidden),'Show',k=>setInk(k,false),markInk)}
+const colorInk=()=>{for(const m of ink.children)m.material.color.set(m.userData.hidden?'#e02020':$('csilk').value)};
+function showInk(){
+ ink.visible=$('showsilk').checked;
+ for(const m of ink.children)m.visible=!m.userData.hidden||$('ghost').checked;
+ overlap=ink.children.some(m=>m.userData.overlap&&!m.userData.hidden);
+ colorInk();lists();
+ $('warn').hidden=!(overlap&&($('showsilk').checked||$('silk').checked));
+ for(const e of document.querySelectorAll('summary .bang'))e.hidden=$('warn').hidden;}
+function closeMenu(){if(picked)glow(picked,false);picked=null;$('menu').hidden=true}
+async function silk(){
+ const d=await (await post('/silk')).json();closeMenu();
+ for(const m of [...ink.children]){m.geometry.dispose();m.material.dispose();ink.remove(m)}
+ for(const item of d.items){
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(item.pos,3));
+  geo.translate(0,0,item.z);geo.computeVertexNormals();geo.computeBoundingBox();
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial());m.userData=item;ink.add(m)}
+ showInk()}
+const send=(u,body)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(x=>{if(!x.ok)throw Error('Error, see log file')});
+const fail=e=>$('msg').textContent=e.message;
+// click (not drag) on the board: find the smallest silkscreen item under the mouse
+const ray=new THREE.Raycaster();let down=null;
+r.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];closeMenu()},true);
+addEventListener('pointerup',e=>{
+ if(!down||e.button!==0||e.target.closest('#side,#menu')||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return;
+ down=null;
+ ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);
+ const shown=ink.visible?ink.children.filter(m=>m.visible):[],comps=parts.visible?parts.children.filter(p=>p.visible):[];
+ const hit=ray.intersectObjects([...(board.visible?[board]:[]),...shown,...comps],true)[0];
+ if(!hit)return;
+ let found=comps.find(c=>c===hit.object.parent),isPart=!!found;
+ if(!found){
+  const p=hit.point,area=m=>{const b=m.geometry.boundingBox;return (b.max.x-b.min.x)*(b.max.y-b.min.y)};
+  found=shown.filter(m=>{const b=m.geometry.boundingBox;
+   return p.x>b.min.x-.2&&p.x<b.max.x+.2&&p.y>b.min.y-.2&&p.y<b.max.y+.2&&p.z>b.min.z-.05&&p.z<b.max.z+.05})
+   .sort((a,b)=>area(a)-area(b))[0]}
+ if(!found)return;
+ picked=found;glow(picked,true);
+ const hidden=!isPart&&found.userData.hidden;
+ $('toggle').textContent=(hidden?'Show ':'Hide ')+(isPart?found.userData.key:'this silkscreen');
+ $('toggle').onclick=()=>isPart?setParts([found.userData.key],true):setInk([found.userData.key],!hidden);
+ $('menu').style.left=e.clientX+8+'px';$('menu').style.top=e.clientY+8+'px';$('menu').hidden=false});
+$('ghost').onchange=showInk;
+// ask regularly whether the board in the PCB editor differs from what is shown
+let busy=false;
+setInterval(async()=>{if(busy)return;try{$('changed').hidden=!(await (await fetch('/changed')).json()).changed}catch(e){}},3000);
+$('reload').onclick=async()=>{busy=true;$('reload').disabled=true;$('msg').textContent='Reading PCB …';
+ try{await send('/reload',{});$('changed').hidden=true;loadParts();await update()}catch(e){fail(e)}
+ busy=false;$('reload').disabled=false};
+async function start(){
+ const st=await (await fetch('/state')).json();
+ for(const n of st.slicers)$('slicer').add(new Option(n,n));
+ for(const [k,v] of Object.entries(st.colors))$(k).value=v;
+ const defaults=Object.fromEntries(ids.map(k=>[k,$(k).type=='checkbox'?$(k).checked:$(k).value]));
+ for(const [k,v] of Object.entries(st.saved))if(ids.includes(k)){const e=$(k);e.type=='checkbox'?e.checked=v:e.value=v;touched[k]=v}
+ for(const k of ids)$(k).addEventListener('change',()=>{const e=$(k);touched[k]=e.type=='checkbox'?e.checked:e.value;
+  fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(touched)})});
+ $('reset').onclick=async()=>{
+  for(const [k,v] of Object.entries(defaults)){const e=$(k);e.type=='checkbox'?e.checked=v:e.value=v;delete touched[k]}
+  parts.visible=$('show').checked;board.visible=true;
+  try{await send('/settings',{});await update()}catch(e){fail(e)}};
+ parts.visible=$('show').checked;board.visible=$('showboard').checked;colorInk();update()}
+$('csilk').oninput=colorInk;
+$('showsilk').onchange=$('silk').onchange=showInk;
+
+$('send').onclick=async()=>{$('msg').textContent='Exporting …';try{$('msg').textContent='Saved: '+await (await post('/slicer')).text();$('open').hidden=false}catch(e){$('msg').textContent=e.message}};
+function placeParts(){for(const c of parts.children)c.position.z=c.userData.top?+$('plate').value-1.6:0}
+async function update(){$('msg').textContent='Calculating …';try{
+ board.geometry.dispose();board.geometry=new STLLoader().parse(await (await post('/mesh')).arrayBuffer());paint();placeParts();await silk();
+ if(first){first=false;board.geometry.computeBoundingSphere();const s=board.geometry.boundingSphere;ctl.target.copy(s.center);cam.position.copy(s.center).add(new THREE.Vector3(0,-s.radius*2,s.radius*3))}
+ $('msg').textContent='Ready'}catch(e){$('msg').textContent=e.message}}
+async function loadParts(){
+ const st=await (await fetch('/state')).json();refs=st.refs;
+ hiddenParts.clear();for(const k of st.hiddenParts)hiddenParts.add(k);
+ new GLTFLoader().load('/parts.glb?'+Date.now(),g=>{
+  parts.clear();
+  const root=g.scene;root.scale.setScalar(1000);root.rotation.x=Math.PI/2;root.updateMatrixWorld(true);
+  // the loader changes names a little, so compare them without special characters
+  const plain=s=>s.replace(/[^\p{L}\p{N}]/gu,''),known=new Map(refs.map(n=>[plain(n),n]));
+  const nameOf=mesh=>{let top=mesh;
+   for(let o=mesh;o&&o!==root;o=o.parent){const n=known.get(plain(o.name))??known.get(plain(o.name.replace(/_\d+$/,'')));if(n)return n;
+    if(o.parent&&o.parent!==root)top=o.parent}
+   return top.name||'Component'};
+  const meshes=[],groups=new Map();root.traverse(o=>o.isMesh&&meshes.push(o));
+  for(const m of meshes){const geo=m.geometry.clone().applyMatrix4(m.matrixWorld);geo.computeBoundingBox();
+   const mat=m.material.clone();mat.metalness=0;const key=nameOf(m);
+   if(!groups.has(key)){const group=new THREE.Group();group.userData={key,top:false};groups.set(key,group);parts.add(group)}
+   const group=groups.get(key);group.add(new THREE.Mesh(geo,mat));group.userData.top||=geo.boundingBox.max.z>2}
+  placeParts();showParts()},undefined,()=>{parts.clear();showParts();$('msg').textContent='No component models loaded'});}
+loadParts();
+for(const id of['plate','height','swap'])$(id).onchange=update;
+$('show').onchange=showParts;
+$('showboard').onchange=()=>board.visible=$('showboard').checked;
+$('save').onclick=async()=>{$('msg').textContent='Saving …';try{$('msg').textContent='Saved: '+await (await post('/save')).text();$('open').hidden=false}catch(e){$('msg').textContent=e.message}};
+$('open').onclick=()=>post('/open').catch(e=>$('msg').textContent=e.message);
+addEventListener('resize',()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ctl.handleResize()});
+r.setAnimationLoop(()=>{ctl.update();r.render(scene,cam)});start();
+// start in 4:3, so that much of the board is visible
+{const height=Math.min(900,screen.availHeight,screen.availWidth*3/4),width=height*4/3;
+ resizeTo(width,height);moveTo((screen.availWidth-width)/2,(screen.availHeight-height)/2)}
+</script>
