@@ -1,2 +1,0 @@
-kicad-python>=0.9
-build123d
